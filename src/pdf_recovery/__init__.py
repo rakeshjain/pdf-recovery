@@ -375,32 +375,93 @@ def _candidate_at(pattern, index: int) -> Optional[bytes]:
     return pattern.candidate_at(index)
 
 
-def _worker_chunk(args):
-    """Search a contiguous index range [start, end). Return first match or None.
+def _verify_candidate(
+    candidate: bytes,
+    o_value: bytes,
+    u_value: bytes,
+    permissions: int,
+    id1: bytes,
+    key_length_bits: int,
+    revision: int,
+) -> bool:
+    """Return True iff ``candidate`` is the correct user password."""
+    try:
+        key = derive_key(candidate, o_value, permissions, id1, key_length_bits, revision)
+        u_expected = compute_user_password_value(key, revision, id1)
+    except Exception:
+        return False
+    if revision >= 3:
+        return u_expected[:16] == u_value[:16]
+    return u_expected == u_value
 
-    ``pattern`` may be None (full space) or a MaskedPattern; ``total`` is the
-    size of the space being searched.
+
+# ---------------------------------------------------------------------------
+# Dramatic in-place terminal progress display
+# ---------------------------------------------------------------------------
+
+
+class ProgressDisplay:
+    """Renders an in-place terminal progress bar while candidates are tried.
+
+    Each update prints the current candidate being tested, a filled bar,
+    percentage, count, rate and elapsed time — all on a single line via
+    carriage return so the display updates in place.  When a match is found
+    the line is finalized with ``FOUND`` and the process stops.
     """
-    (start, end, o_value, u_value, permissions, id1, key_length_bits,
-     revision, pattern, total) = args
-    for index in range(start, end):
-        candidate = _candidate_at(pattern, index)
-        if candidate is None:
-            continue
-        if verify_user_password(
-            candidate, o_value, u_value, permissions, id1, key_length_bits, revision
-        ):
-            return index, candidate
-    return None
 
+    def __init__(self, total: int, width: int = 44):
+        self.total = max(1, total)
+        self.width = width
+        self.start = time.time()
+        self.checked = 0
+        self.current = ""
+        self.isatty = sys.stderr.isatty()
+        self._last_render = 0.0
 
-class SearchResult:
-    __slots__ = ("password", "index", "checked")
-
-    def __init__(self, password: str, index: int, checked: int):
-        self.password = password
-        self.index = index
+    def update(self, checked: int, current: Optional[bytes] = None) -> None:
+        """Render one in-place frame showing ``current`` as the candidate under test."""
         self.checked = checked
+        if current is not None:
+            self.current = current.decode("ascii", errors="replace")
+        # Throttle renders to ~60 fps so terminal I/O doesn't dominate.
+        now = time.time()
+        if now - self._last_render < 1 / 60 and checked < self.total:
+            return
+        self._last_render = now
+        self._render()
+
+    def finish(self, found: bool, password: str = "") -> None:
+        """Print the final frame and move to a new line."""
+        if not self.isatty:
+            return
+        elapsed = time.time() - self.start
+        rate = self.checked / elapsed if elapsed > 0 else 0.0
+        status = f"FOUND: {password}" if found else "exhausted"
+        line = (
+            f"\r[{'#' * self.width}] 100% | {self.checked:,}/{self.total:,} "
+            f"| {rate:,.0f} cand/s | {status}"
+        )
+        sys.stderr.write(line + "\n")
+        sys.stderr.flush()
+
+    def _render(self) -> None:
+        elapsed = time.time() - self.start
+        rate = self.checked / elapsed if elapsed > 0 else 0.0
+        percent = min(100, self.checked * 100 // self.total)
+        filled = int(self.width * percent / 100)
+        bar = "#" * filled + "-" * (self.width - filled)
+        current_show = self.current[: self.width - 2] if self.current else ""
+        line = (
+            f"\r[{bar}] {percent:3d}% | {self.checked:,}/{self.total:,} "
+            f"| {rate:,.0f} cand/s | trying: {current_show}"
+        )
+        sys.stderr.write(line)
+        sys.stderr.flush()
+
+
+# ---------------------------------------------------------------------------
+# Parallel search with checkpoint / resume
+# ---------------------------------------------------------------------------
 
 
 def search(
@@ -416,6 +477,7 @@ def search(
     chunk_size: int = 2_000_000,
     pattern: Optional[MaskedPattern] = None,
     total: Optional[int] = None,
+    dramatic: bool = False,
 ) -> SearchResult:
     """Parallel brute-force search over [start_index, end).
 
@@ -423,6 +485,10 @@ def search(
     MaskedPattern (size given by ``total``). Each worker scans a contiguous
     ``chunk_size`` index range. Progress is checkpointed to ``checkpoint_path``
     after each chunk so an interrupted run can resume.
+
+    When ``dramatic`` is True the search runs single-threaded with an in-place
+    terminal progress bar that shows every candidate being tried, stopping the
+    instant a match is found.
     """
     if num_processes is None:
         num_processes = max(1, mp.cpu_count())
@@ -433,6 +499,13 @@ def search(
         return SearchResult("", start_index, 0)
 
     total_remaining = end_index - start_index
+
+    # Dramatic mode: single-threaded, every candidate shown in-place.
+    if dramatic:
+        return _search_dramatic(
+            o_value, u_value, permissions, id1, key_length_bits, revision,
+            start_index, end_index, pattern, total, checkpoint_path,
+        )
 
     # Build the list of chunk boundaries.
     boundaries = []
@@ -479,6 +552,52 @@ def search(
         return found
     # Nothing matched: every candidate in the range was checked.
     return SearchResult("", total_remaining, total_remaining)
+
+
+def _search_dramatic(
+    o_value: bytes,
+    u_value: bytes,
+    permissions: int,
+    id1: bytes,
+    key_length_bits: int,
+    revision: int,
+    start_index: int,
+    end_index: int,
+    pattern: Optional[MaskedPattern],
+    total: int,
+    checkpoint_path: Optional[Path],
+) -> SearchResult:
+    """Single-threaded dramatic search: shows each candidate tried in-place."""
+    display = ProgressDisplay(total)
+    checked = 0
+    found_password = ""
+    found_index = -1
+
+    for index in range(start_index, end_index):
+        candidate = _candidate_at(pattern, index)
+        if candidate is None:
+            continue
+        checked += 1
+        display.update(checked, candidate)
+
+        if _verify_candidate(
+            candidate, o_value, u_value, permissions, id1, key_length_bits, revision
+        ):
+            found_password = candidate.decode("ascii")
+            found_index = index
+            display.finish(True, found_password)
+            # Persist checkpoint up to the match (exclusive) so a resume starts
+            # right after the found password if needed.
+            if checkpoint_path is not None:
+                _write_checkpoint(checkpoint_path, index + 1)
+            return SearchResult(found_password, found_index, checked)
+
+        # Checkpoint periodically so a long dramatic run is resumable.
+        if checkpoint_path is not None and checked % 100_000 == 0:
+            _write_checkpoint(checkpoint_path, index + 1)
+
+    display.finish(False)
+    return SearchResult("", found_index if found_index >= 0 else checked, checked)
 
 
 def _write_checkpoint(path: Path, next_index: int) -> None:
@@ -529,6 +648,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Partial password mask (10 chars, X = unknown), e.g. AKHXXXXX6B",
+    )
+    parser.add_argument(
+        "--dramatic",
+        action="store_true",
+        help="Show every candidate tried in an in-place progress bar (single-threaded, stops on match)",
     )
     return parser
 
@@ -591,6 +715,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         checkpoint_path=checkpoint_path,
         pattern=pattern,
         total=total,
+        dramatic=args.dramatic,
     )
 
     if result.password:

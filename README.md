@@ -25,6 +25,17 @@ If you remember some characters, pass a 10-character mask where `X` = unknown:
 This collapses the space to just 260,000 candidates (10 × 26 × 1000) for that
 example. Fixed positions must themselves be valid per the master pattern.
 
+# Dramatic mode
+
+Pass `--dramatic` for a single-threaded run with an in-place terminal progress
+bar that shows every candidate being tried (`trying: AKHAA0006B`), the filled
+bar, percentage, count and cand/s rate — all updating on one line. The process
+stops the instant a match is found and prints `FOUND: <password>`.
+
+```
+uv run pdf-recovery encrypted.pdf --mask AKHXXXXX6B --dramatic
+```
+
 ## Verification (per candidate)
 
 - ``key = MD5(pad(password,32) || /O || P(uint32 LE) || ID[0])[0:keylen]``
