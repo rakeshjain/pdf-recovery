@@ -10,7 +10,7 @@ from typing import Optional
 from pdf_recovery.crypto import verify_user_password
 from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.pattern import MaskedPattern, TOTAL_CANDIDATES
-from pdf_recovery.search import search
+from pdf_recovery.search import Color, colorize, search
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,6 +47,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--dramatic",
         action="store_true",
         help="Show every candidate tried in an in-place progress bar (single-threaded, stops on match)",
+    )
+    color_group = parser.add_mutually_exclusive_group()
+    color_group.add_argument(
+        "--color",
+        action="store_true",
+        default=None,
+        help="Force color output (default: auto-detect from terminal)",
+    )
+    color_group.add_argument(
+        "--no-color",
+        action="store_true",
+        default=None,
+        help="Disable color output",
     )
     return parser
 
@@ -99,6 +112,10 @@ def main(argv: Optional[list[str]] = None) -> int:
             start_index = saved
             print(f"resuming from checkpoint index {start_index:,}", file=sys.stderr)
 
+    color = Color(
+        True if args.color else False if args.no_color else sys.stderr.isatty()
+    )
+
     result = search(
         o_value,
         u_value,
@@ -112,11 +129,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         pattern=pattern,
         total=total,
         dramatic=args.dramatic,
+        color=color,
     )
 
     if result.password:
         print("\n=== PASSWORD FOUND ===", file=sys.stderr)
-        print(f"password: {result.password}", file=sys.stderr)
+        print(f"password: {colorize(result.password, color.green + color.bold, color.enabled)}", file=sys.stderr)
         print(f"index: {result.index}", file=sys.stderr)
         print(f"checked: {result.checked:,}", file=sys.stderr)
         print(f"time: {result.elapsed:.3f}s", file=sys.stderr)

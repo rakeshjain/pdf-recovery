@@ -23,6 +23,55 @@ from pdf_recovery.pattern import (
 )
 
 # ---------------------------------------------------------------------------
+# ANSI color support
+# ---------------------------------------------------------------------------
+
+# Suggested palette:
+#   bar fill      : green
+#   percent       : yellow
+#   count / rate  : cyan
+#   timer         : magenta
+#   candidate     : white bold
+#   FOUND         : bright green bold
+#   exhausted     : red
+
+
+class Color:
+    """ANSI SGR color codes.  All codes resolve to empty strings when
+    color is disabled, so call sites can interpolate them unconditionally."""
+
+    _CODES = {
+        "reset": "\033[0m",
+        "bold": "\033[1m",
+        "black": "\033[30m",
+        "red": "\033[31m",
+        "green": "\033[32m",
+        "yellow": "\033[33m",
+        "blue": "\033[34m",
+        "magenta": "\033[35m",
+        "cyan": "\033[36m",
+        "white": "\033[37m",
+        "bright_green": "\033[92m",
+        "bright_red": "\033[91m",
+    }
+
+    def __init__(self, enabled: bool):
+        self.enabled = enabled
+
+    def __getattr__(self, name: str) -> str:
+        if not self.enabled:
+            return ""
+        return self._CODES.get(name, "")
+
+
+def colorize(text: str, color: str, enabled: bool) -> str:
+    """Wrap ``text`` in an ANSI color code when color is enabled."""
+    if not enabled:
+        return text
+    return f"{color}{text}{Color._CODES['reset']}"
+
+
+# ---------------------------------------------------------------------------
 # Verification helper
 # ---------------------------------------------------------------------------
 
@@ -124,13 +173,14 @@ class ProgressDisplay:
     the line is finalized with ``FOUND`` and the process stops.
     """
 
-    def __init__(self, total: int, width: int = 44):
+    def __init__(self, total: int, width: int = 44, color: Optional[Color] = None):
         self.total = max(1, total)
         self.width = width
         self.start = time.time()
         self.checked = 0
         self.current = ""
         self.isatty = sys.stderr.isatty()
+        self.color = color or Color(False)
         self._last_render = 0.0
 
     def update(self, checked: int, current: Optional[bytes] = None) -> None:
@@ -157,9 +207,20 @@ class ProgressDisplay:
             else f"exhausted in {self._fmt_elapsed(elapsed)}"
         )
         line = (
-            f"\r[{'#' * self.width}] 100% | {self.checked:,}/{self.total:,} "
-            f"| {rate:,.0f} cand/s | {status}"
+            f"\r[{colorize('#' * self.width, self.color.green, self.color.enabled)}] 100% | "
+            f"{colorize(f'{self.checked:,}', self.color.cyan, self.color.enabled)}/"
+            f"{colorize(f'{self.total:,}', self.color.cyan, self.color.enabled)} | "
+            f"{colorize(f'{rate:,.0f}', self.color.cyan, self.color.enabled)} cand/s | "
+            f"{status}"
         )
+        if found:
+            line = line.replace(
+                "FOUND:", colorize("FOUND:", self.color.bright_green + self.color.bold, self.color.enabled)
+            )
+        else:
+            line = line.replace(
+                "exhausted", colorize("exhausted", self.color.bright_red, self.color.enabled)
+            )
         sys.stderr.write(line + "\n")
         sys.stderr.flush()
 
@@ -177,11 +238,18 @@ class ProgressDisplay:
         rate = self.checked / elapsed if elapsed > 0 else 0.0
         percent = min(100, self.checked * 100 // self.total)
         filled = int(self.width * percent / 100)
-        bar = "#" * filled + "-" * (self.width - filled)
+        bar = colorize("#" * filled, self.color.green, self.color.enabled) + "-" * (
+            self.width - filled
+        )
         current_show = self.current[: self.width - 2] if self.current else ""
         line = (
-            f"\r[{bar}] {percent:3d}% | {self.checked:,}/{self.total:,} "
-            f"| {rate:,.0f} cand/s | {self._fmt_elapsed(elapsed)} | trying: {current_show}"
+            f"\r[{bar}] "
+            f"{colorize(f'{percent:3d}%', self.color.yellow, self.color.enabled)} | "
+            f"{colorize(f'{self.checked:,}', self.color.cyan, self.color.enabled)}/"
+            f"{colorize(f'{self.total:,}', self.color.cyan, self.color.enabled)} | "
+            f"{colorize(f'{rate:,.0f}', self.color.cyan, self.color.enabled)} cand/s | "
+            f"{colorize(self._fmt_elapsed(elapsed), self.color.magenta, self.color.enabled)} | "
+            f"trying: {colorize(current_show, self.color.white + self.color.bold, self.color.enabled)}"
         )
         sys.stderr.write(line)
         sys.stderr.flush()
@@ -206,6 +274,7 @@ def search(
     pattern: Optional[MaskedPattern] = None,
     total: Optional[int] = None,
     dramatic: bool = False,
+    color: Optional[Color] = None,
 ) -> SearchResult:
     """Parallel brute-force search over [start_index, end).
 
@@ -216,6 +285,9 @@ def search(
     When ``dramatic`` is True the search runs single-threaded with an in-place
     terminal progress bar that shows every candidate being tried, stopping the
     instant a match is found.
+
+    ``color`` is an optional :class:`Color` instance; when not supplied,
+    color is auto-detected from stderr being a TTY.
     """
     if num_processes is None:
         num_processes = max(1, mp.cpu_count())
@@ -226,12 +298,13 @@ def search(
         return SearchResult("", start_index, 0)
 
     total_remaining = end_index - start_index
+    color = color or Color(sys.stderr.isatty())
 
     # Dramatic mode: single-threaded, every candidate shown in-place.
     if dramatic:
         return _search_dramatic(
             o_value, u_value, permissions, id1, key_length_bits, revision,
-            start_index, end_index, pattern, total, checkpoint_path,
+            start_index, end_index, pattern, total, checkpoint_path, color,
         )
 
     # Build the list of chunk boundaries.
@@ -307,9 +380,10 @@ def _search_dramatic(
     pattern: Optional[MaskedPattern],
     total: int,
     checkpoint_path: Optional[Path],
+    color: Color,
 ) -> SearchResult:
     """Single-threaded dramatic search: shows each candidate tried in-place."""
-    display = ProgressDisplay(total)
+    display = ProgressDisplay(total, color=color)
     checked = 0
     found_password = ""
     found_index = -1
