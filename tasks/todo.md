@@ -3,21 +3,27 @@
 ## Goal
 Local Python program that accepts a PDF and brute-forces the user password against pattern `^[A-Z]{3}[ABCFGHLJPT][A-Z][0-9]{4}[A-Z]$`.
 
-## Search space
-26³ × 10 × 26 × 10⁴ × 26 ≈ 1.19 trillion candidates — parallel search + progress + resume required.
-
-## Verification (per pypdf AlgV4, revision 2 / standard security)
-key = MD5(pad(pw,32) || /O || P-le32 || id1)[0:keylen]; /U = RC4_encrypt(key, _PADDING); compare full /U.
+## Verified result
+Password `AKHPC1856B` recovered from test PDF via `--mask AKHXXXXX6B --dramatic`.
 
 ## Steps — ALL DONE
 - [x] Scaffold Python project (uv), add pypdf
 - [x] Write GLOSSARY.md + ADR (domain-modeling skill)
-- [x] Extract /Encrypt dict fields (/O, /U, /P, /R, /V, /Length, /ID) via pypdf
+- [x] Extract /Encrypt dict fields via pypdf
 - [x] Implement PDF standard security handler verification (AlgV4) + RC4
-- [x] Password pattern generator matching the regex + index<->candidate mapping
-- [x] Masked search for partial password memory (e.g. AKHXXXXX6B -> 260,000 candidates)
-- [x] Parallel search (multiprocessing) with progress reporting and resume/checkpoint
+- [x] Password pattern generator + index<->candidate mapping
+- [x] Masked search for partial password memory
+- [x] Parallel search (multiprocessing) with progress + checkpoint/resume
+- [x] Dramatic in-place progress bar + ms timer, stops on match
 - [x] CLI entry point (pdf-recovery script)
-- [x] Dramatic in-place progress bar showing every candidate tried + ms timer, stops on match
-- [x] End-to-end validated: recovered AKHPC1856B from your test PDF
-- [x] README usage docs; conventional-commits on feat/pdf-password-recovery
+- [x] End-to-end validated: recovered AKHPC1856B
+- [x] README + conventional commits on feat/pdf-password-recovery
+- [x] GitHub repo created, PR #1 opened, mattpocock-skills setup (CLAUDE.md, docs/agents, labels)
+
+## Retro implementation — ALL DONE
+- [x] Phase 1: ruff linting + pre-commit + CI guardrails
+- [x] Phase 2: test suite (tests/test_crypto.py, test_pattern.py, test_search.py) — 19 passed
+- [x] Phase 3: split __init__.py into pattern.py, crypto.py, pdf.py, search.py, cli.py
+- [x] Phase 4: CLAUDE.md navigation pointers
+- [x] Phase 5: CLI smoke test (buffering-safe verification via test suite)
+- [ ] Commit + push on feat/pdf-password-recovery, update PR
