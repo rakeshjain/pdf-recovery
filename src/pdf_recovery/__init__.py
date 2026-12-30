@@ -395,6 +395,16 @@ def _verify_candidate(
     return u_expected == u_value
 
 
+class SearchResult:
+    __slots__ = ("password", "index", "checked", "elapsed")
+
+    def __init__(self, password: str, index: int, checked: int, elapsed: float = 0.0):
+        self.password = password
+        self.index = index
+        self.checked = checked
+        self.elapsed = elapsed
+
+
 # ---------------------------------------------------------------------------
 # Dramatic in-place terminal progress display
 # ---------------------------------------------------------------------------
@@ -436,13 +446,22 @@ class ProgressDisplay:
             return
         elapsed = time.time() - self.start
         rate = self.checked / elapsed if elapsed > 0 else 0.0
-        status = f"FOUND: {password}" if found else "exhausted"
+        status = f"FOUND: {password} in {self._fmt_elapsed(elapsed)}" if found else f"exhausted in {self._fmt_elapsed(elapsed)}"
         line = (
             f"\r[{'#' * self.width}] 100% | {self.checked:,}/{self.total:,} "
             f"| {rate:,.0f} cand/s | {status}"
         )
         sys.stderr.write(line + "\n")
         sys.stderr.flush()
+
+    def _fmt_elapsed(self, seconds: float) -> str:
+        """Format elapsed seconds as ``MM:SS.mmm`` (minutes, seconds, milliseconds)."""
+        minutes = int(seconds // 60)
+        secs = int(seconds % 60)
+        millis = int((seconds - int(seconds)) * 1000)
+        if minutes:
+            return f"{minutes}m{secs:02d}.{millis:03d}s"
+        return f"{secs}.{millis:03d}s"
 
     def _render(self) -> None:
         elapsed = time.time() - self.start
@@ -453,7 +472,7 @@ class ProgressDisplay:
         current_show = self.current[: self.width - 2] if self.current else ""
         line = (
             f"\r[{bar}] {percent:3d}% | {self.checked:,}/{self.total:,} "
-            f"| {rate:,.0f} cand/s | trying: {current_show}"
+            f"| {rate:,.0f} cand/s | {self._fmt_elapsed(elapsed)} | trying: {current_show}"
         )
         sys.stderr.write(line)
         sys.stderr.flush()
@@ -540,7 +559,8 @@ def search(
                     ce - cs for (cs, ce) in boundaries[:chunk_idx]
                 ) + (match_index - boundaries[chunk_idx][0]) + 1
                 found = SearchResult(
-                    match_candidate.decode("ascii"), match_index, checked_before
+                    match_candidate.decode("ascii"), match_index, checked_before,
+                    elapsed=time.time() - start_time,
                 )
                 break
     finally:
@@ -551,7 +571,7 @@ def search(
     if found is not None:
         return found
     # Nothing matched: every candidate in the range was checked.
-    return SearchResult("", total_remaining, total_remaining)
+    return SearchResult("", total_remaining, total_remaining, elapsed=time.time() - start_time)
 
 
 def _search_dramatic(
@@ -585,19 +605,21 @@ def _search_dramatic(
         ):
             found_password = candidate.decode("ascii")
             found_index = index
+            elapsed = time.time() - display.start
             display.finish(True, found_password)
             # Persist checkpoint up to the match (exclusive) so a resume starts
             # right after the found password if needed.
             if checkpoint_path is not None:
                 _write_checkpoint(checkpoint_path, index + 1)
-            return SearchResult(found_password, found_index, checked)
+            return SearchResult(found_password, found_index, checked, elapsed=elapsed)
 
         # Checkpoint periodically so a long dramatic run is resumable.
         if checkpoint_path is not None and checked % 100_000 == 0:
             _write_checkpoint(checkpoint_path, index + 1)
 
+    elapsed = time.time() - display.start
     display.finish(False)
-    return SearchResult("", found_index if found_index >= 0 else checked, checked)
+    return SearchResult("", found_index if found_index >= 0 else checked, checked, elapsed=elapsed)
 
 
 def _write_checkpoint(path: Path, next_index: int) -> None:
@@ -723,6 +745,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"password: {result.password}", file=sys.stderr)
         print(f"index: {result.index}", file=sys.stderr)
         print(f"checked: {result.checked:,}", file=sys.stderr)
+        print(f"time: {result.elapsed:.3f}s", file=sys.stderr)
         print(result.password)  # machine-parseable answer on stdout
         # Remove checkpoint on success.
         try:
@@ -733,6 +756,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     print(f"\nsearch exhausted: {result.checked:,} candidates checked, no match", file=sys.stderr)
+    print(f"time: {result.elapsed:.3f}s", file=sys.stderr)
     print("error: password not found in the pattern search space", file=sys.stderr)
     return 1
 

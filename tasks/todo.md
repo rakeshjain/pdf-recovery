@@ -18,5 +18,6 @@ key = MD5(pad(pw,32) || /O || P-le32 || id1)[0:keylen]; /U = RC4_encrypt(key, _P
 - [x] Masked search for partial password memory (e.g. AKHXXXXX6B -> 260,000 candidates)
 - [x] Parallel search (multiprocessing) with progress reporting and resume/checkpoint
 - [x] CLI entry point (pdf-recovery script)
+- [x] Dramatic in-place progress bar showing every candidate tried + ms timer, stops on match
 - [x] End-to-end validated: recovered AKHPC1856B from your test PDF
-- [x] README usage docs; conventional-commit on feat/pdf-password-recovery
+- [x] README usage docs; conventional-commits on feat/pdf-password-recovery

@@ -29,8 +29,9 @@ example. Fixed positions must themselves be valid per the master pattern.
 
 Pass `--dramatic` for a single-threaded run with an in-place terminal progress
 bar that shows every candidate being tried (`trying: AKHAA0006B`), the filled
-bar, percentage, count and cand/s rate — all updating on one line. The process
-stops the instant a match is found and prints `FOUND: <password>`.
+bar, percentage, count and cand/s rate — all updating on one line. A live
+timer (`MM:SS.mmm`) runs alongside, and when a match is found the process stops
+instantly and prints `FOUND: <password> in <elapsed>`.
 
 ```
 uv run pdf-recovery encrypted.pdf --mask AKHXXXXX6B --dramatic
