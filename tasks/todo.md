@@ -26,4 +26,4 @@ Password `AKHPC1856B` recovered from test PDF via `--mask AKHXXXXX6B --dramatic`
 - [x] Phase 3: split __init__.py into pattern.py, crypto.py, pdf.py, search.py, cli.py
 - [x] Phase 4: CLAUDE.md navigation pointers
 - [x] Phase 5: CLI smoke test (buffering-safe verification via test suite)
-- [ ] Commit + push on feat/pdf-password-recovery, update PR
+- [x] Commit + push on feat/pdf-password-recovery, update PR — merged to main (PR #1)
