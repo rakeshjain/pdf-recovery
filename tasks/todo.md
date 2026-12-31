@@ -1,29 +1,22 @@
-# PDF Password Recovery — TODO
+# PDF Password Recovery — Storefront Presentation (repo-excellence)
 
 ## Goal
-Local Python program that accepts a PDF and brute-forces the user password against pattern `^[A-Z]{3}[ABCFGHLJPT][A-Z][0-9]{4}[A-Z]$`.
+Improve the GitHub storefront presentation of pdf-recovery: remote metadata, README, visual identity, and release presentation — without touching application code, architecture, or public interfaces.
 
-## Verified result
-Password `AKHPC1856B` recovered from test PDF via `--mask AKHXXXXX6B --dramatic`.
+## Batches (all approved)
+- [x] Batch A — Remote metadata: description + topics via `gh repo edit` — DONE
+- [x] Batch B — README: tagline, badges, hierarchy, quick start, authorized-use boundary — DONE
+- [x] Batch C — Visual identity: local SVG wordmark + social preview — DONE (local; upload needs separate permission)
+- [ ] Batch D — Release: prepare notes + publish GitHub Release from `v0.1.0` — IN PROGRESS
 
-## Steps — ALL DONE
-- [x] Scaffold Python project (uv), add pypdf
-- [x] Write GLOSSARY.md + ADR (domain-modeling skill)
-- [x] Extract /Encrypt dict fields via pypdf
-- [x] Implement PDF standard security handler verification (AlgV4) + RC4
-- [x] Password pattern generator + index<->candidate mapping
-- [x] Masked search for partial password memory
-- [x] Parallel search (multiprocessing) with progress + checkpoint/resume
-- [x] Dramatic in-place progress bar + ms timer, stops on match
-- [x] CLI entry point (pdf-recovery script)
-- [x] End-to-end validated: recovered AKHPC1856B
-- [x] README + conventional commits on feat/pdf-password-recovery
-- [x] GitHub repo created, PR #1 opened, mattpocock-skills setup (CLAUDE.md, docs/agents, labels)
+## Verification
+- [x] ruff check / format / mypy pass
+- [x] pytest passes (19 tests)
+- [x] SVG assets valid XML
+- [ ] Before/after remote storefront comparison (pending release)
 
-## Retro implementation — ALL DONE
-- [x] Phase 1: ruff linting + pre-commit + CI guardrails
-- [x] Phase 2: test suite (tests/test_crypto.py, test_pattern.py, test_search.py) — 19 passed
-- [x] Phase 3: split __init__.py into pattern.py, crypto.py, pdf.py, search.py, cli.py
-- [x] Phase 4: CLAUDE.md navigation pointers
-- [x] Phase 5: CLI smoke test (buffering-safe verification via test suite)
-- [x] Commit + push on feat/pdf-password-recovery, update PR — merged to main (PR #1)
+## Notes
+- Do NOT touch src/ application code.
+- Do NOT fabricate badges, metrics, or screenshots.
+- Homepage: left unset (no genuine URL).
+- Social preview created locally; NOT uploaded (needs separate browser/settings permission).

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- pdf-recovery social preview card (1280 x 640). Transparent background; render on white or light surface. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="pdf-recovery — local PDF user-password recovery">
+  <defs>
+    <style>
+      .brand { fill: #1d4ed8; }
+      .brand-dark { fill: #1e3a8a; }
+      .title { fill: #0f172a; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: -0.5px; }
+      .tag { fill: #475569; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 500; font-size: 28px; }
+      .meta { fill: #64748b; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 400; font-size: 20px; }
+      .line { stroke: #e2e8f0; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- Safe-margin background panel -->
+  <rect x="0" y="0" width="1280" height="640" fill="#ffffff"/>
+  <rect x="64" y="64" width="1152" height="512" rx="24" fill="#f8fafc"/>
+
+  <!-- Left: brand mark -->
+  <g transform="translate(110, 180)">
+    <rect x="0" y="0" width="120" height="152" rx="14" class="brand"/>
+    <path d="M 120 0 L 76 38 L 120 38 Z" class="brand-dark"/>
+    <rect x="22" y="44" width="76" height="10" rx="4" fill="#cbd5e1"/>
+    <rect x="22" y="62" width="56" height="10" rx="4" fill="#cbd5e1"/>
+    <rect x="22" y="80" width="76" height="10" rx="4" fill="#cbd5e1"/>
+    <rect x="22" y="98" width="44" height="10" rx="4" fill="#cbd5e1"/>
+    <path d="M 88 124 Q 98 124 98 114 L 106 122 L 114 116" fill="none" stroke="#1d4ed8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Right: title + tagline -->
+  <text x="290" y="290" class="title">pdf-recovery</text>
+  <text x="290" y="350" class="tag">Local PDF user-password recovery</text>
+  <line x1="290" y1="386" x2="560" y2="386" class="line"/>
+  <text x="290" y="422" class="meta">Pattern-based brute force • PDF Standard Security Handler • Offline only</text>
+  <text x="290" y="452" class="meta">MIT • Python ≥3.11 • github.com/rakeshjain/pdf-recovery</text>
+</svg>
