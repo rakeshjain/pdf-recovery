@@ -1,11 +1,9 @@
 """Tests for the pattern generator module."""
 
 from pdf_recovery.pattern import (
-    DIGITS,
-    LETTERS,
     MIDDLE_SET,
-    MaskedPattern,
     TOTAL_CANDIDATES,
+    MaskedPattern,
     candidate_to_index,
     index_to_candidate,
     matches_pattern,
@@ -13,7 +11,7 @@ from pdf_recovery.pattern import (
 
 
 def test_total_candidates():
-    assert TOTAL_CANDIDATES == 1_188_137_600_000
+    assert TOTAL_CANDIDATES == 1_188_137_600_000  # noqa: PLR2004  # computed search-space size from pattern field sizes
 
 
 def test_index_to_candidate_roundtrip():
@@ -44,7 +42,7 @@ def test_pattern_validation():
 
 def test_mask_akhxxxxx6b_size():
     mask = MaskedPattern("AKHXXXXX6B")
-    assert len(mask) == 260_000  # 10 * 26 * 1000
+    assert len(mask) == 260_000  # noqa: PLR2004  # masked space size for AKHXXXXX6B = 10 * 26 * 1000
 
 
 def test_mask_fixed_positions():
@@ -69,6 +67,6 @@ def test_mask_roundtrip():
 def test_mask_invalid_char():
     try:
         MaskedPattern("AKHXXXXX6!")
-        assert False, "should have raised ValueError"
+        raise AssertionError("should have raised ValueError")
     except ValueError:
         pass

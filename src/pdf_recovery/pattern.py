@@ -4,20 +4,18 @@
 4 digits · 1 uppercase letter ≈ 1.19 trillion candidates.
 """
 
-from typing import Optional
-
 LETTERS = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-MIDDLE_SET = b"ABCFGHLJPT"          # 10 allowed chars at position 3
+MIDDLE_SET = b"ABCFGHLJPT"  # 10 allowed chars at position 3
 DIGITS = b"0123456789"
 
 CANDIDATE_LEN = 10
 
 # Field sizes in order.
-_F_LETTERS3 = 26 ** 3          # positions 0-2
-_F_MIDDLE = 10                 # position 3
-_F_LETTER = 26                 # position 4
-_F_DIGITS4 = 10 ** 4           # positions 5-8
-_F_LETTER_LAST = 26            # position 9
+_F_LETTERS3 = 26**3  # positions 0-2
+_F_MIDDLE = 10  # position 3
+_F_LETTER = 26  # position 4
+_F_DIGITS4 = 10**4  # positions 5-8
+_F_LETTER_LAST = 26  # position 9
 
 TOTAL_CANDIDATES = (
     _F_LETTERS3 * _F_MIDDLE * _F_LETTER * _F_DIGITS4 * _F_LETTER_LAST
@@ -40,7 +38,7 @@ def build_candidate(i0: int, i1: int, i2: int, i3: int, i4: int) -> bytes:
     return bytes(out)
 
 
-def index_to_candidate(index: int) -> Optional[bytes]:
+def index_to_candidate(index: int) -> bytes | None:
     """Convert a 0-based index into the candidate at that position.
 
     Returns ``None`` if ``index >= TOTAL_CANDIDATES``.
@@ -60,16 +58,12 @@ def index_to_candidate(index: int) -> Optional[bytes]:
     return build_candidate(i0, i1, i2, i3, i4)
 
 
-def candidate_to_index(candidate: bytes) -> Optional[int]:
+def candidate_to_index(candidate: bytes) -> int | None:
     """Inverse of :func:`index_to_candidate`; returns ``None`` if invalid."""
     if len(candidate) != CANDIDATE_LEN:
         return None
     try:
-        i0 = (
-            (candidate[0] - 65) * 26 * 26
-            + (candidate[1] - 65) * 26
-            + (candidate[2] - 65)
-        )
+        i0 = (candidate[0] - 65) * 26 * 26 + (candidate[1] - 65) * 26 + (candidate[2] - 65)
         i1 = MIDDLE_SET.index(candidate[3])
         i2 = candidate[4] - 65
         i3 = (
@@ -85,8 +79,7 @@ def candidate_to_index(candidate: bytes) -> Optional[int]:
     index = index * _F_MIDDLE + i1
     index = index * _F_LETTER + i2
     index = index * _F_DIGITS4 + i3
-    index = index * _F_LETTER_LAST + i4
-    return index
+    return index * _F_LETTER_LAST + i4
 
 
 def matches_pattern(text: str) -> bool:
@@ -104,17 +97,20 @@ def matches_pattern(text: str) -> bool:
     for i in range(5, 9):
         if b[i] not in DIGITS:
             return False
-    if b[9] not in LETTERS:
-        return False
-    return True
+    return b[9] in LETTERS
 
 
 _MASK_DOMAINS = (
-    LETTERS, LETTERS, LETTERS,   # positions 0-2: letters
-    MIDDLE_SET,                   # position 3: middle set
-    LETTERS,                      # position 4: letter
-    DIGITS, DIGITS, DIGITS, DIGITS,  # positions 5-8: digits
-    LETTERS,                      # position 9: letter
+    LETTERS,
+    LETTERS,
+    LETTERS,  # positions 0-2: letters
+    MIDDLE_SET,  # position 3: middle set
+    LETTERS,  # position 4: letter
+    DIGITS,
+    DIGITS,
+    DIGITS,
+    DIGITS,  # positions 5-8: digits
+    LETTERS,  # position 9: letter
 )
 
 
@@ -125,9 +121,9 @@ class MaskedPattern:
         if len(mask) != CANDIDATE_LEN:
             raise ValueError(f"mask must be {CANDIDATE_LEN} characters, got {len(mask)}")
         self.mask = mask
-        self.fixed: list[Optional[int]] = []   # fixed byte value or None
-        self.domains: list[bytes] = []          # allowed bytes per position
-        self.free_counts: list[int] = []        # domain size per position (1 if fixed)
+        self.fixed: list[int | None] = []  # fixed byte value or None
+        self.domains: list[bytes] = []  # allowed bytes per position
+        self.free_counts: list[int] = []  # domain size per position (1 if fixed)
         for pos, ch in enumerate(mask):
             domain = _MASK_DOMAINS[pos]
             ch_byte = ch.encode("ascii")
@@ -151,7 +147,7 @@ class MaskedPattern:
     def __len__(self) -> int:
         return self.total
 
-    def candidate_at(self, index: int) -> Optional[bytes]:
+    def candidate_at(self, index: int) -> bytes | None:
         """Return the masked candidate at ``index`` (0-based), or None if out of range."""
         if index < 0 or index >= self.total:
             return None
@@ -165,7 +161,7 @@ class MaskedPattern:
             rem //= base
         return bytes(out)
 
-    def index_of(self, candidate: bytes) -> Optional[int]:
+    def index_of(self, candidate: bytes) -> int | None:
         """Inverse of :func:`candidate_at`; returns None if not in masked space."""
         if len(candidate) != CANDIDATE_LEN:
             return None

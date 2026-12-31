@@ -2,24 +2,21 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import multiprocessing as mp
 import sys
 import time
 from pathlib import Path
-from typing import Optional
+from typing import ClassVar
 
 from pdf_recovery.crypto import (
     compute_user_password_value,
     derive_key,
-    verify_user_password,
 )
 from pdf_recovery.pattern import (
-    CANDIDATE_LEN,
     TOTAL_CANDIDATES,
-    index_to_candidate,
     MaskedPattern,
+    index_to_candidate,
 )
 
 # ---------------------------------------------------------------------------
@@ -40,7 +37,7 @@ class Color:
     """ANSI SGR color codes.  All codes resolve to empty strings when
     color is disabled, so call sites can interpolate them unconditionally."""
 
-    _CODES = {
+    _CODES: ClassVar[dict[str, str]] = {
         "reset": "\033[0m",
         "bold": "\033[1m",
         "black": "\033[30m",
@@ -76,7 +73,7 @@ def colorize(text: str, color: str, enabled: bool) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _verify_candidate(
+def _verify_candidate(  # noqa: PLR0913,PLR0917  # mirrors derive_key/verify_user_password signature
     candidate: bytes,
     o_value: bytes,
     u_value: bytes,
@@ -91,7 +88,7 @@ def _verify_candidate(
         u_expected = compute_user_password_value(key, revision, id1)
     except Exception:
         return False
-    if revision >= 3:
+    if revision >= 3:  # noqa: PLR2004  # ISO 32000-1 revision threshold for /U comparison
         return u_expected[:16] == u_value[:16]
     return u_expected == u_value
 
@@ -101,7 +98,7 @@ def _verify_candidate(
 # ---------------------------------------------------------------------------
 
 
-def _candidate_at(pattern: Optional[MaskedPattern], index: int) -> Optional[bytes]:
+def _candidate_at(pattern: MaskedPattern | None, index: int) -> bytes | None:
     """Return the candidate at ``index`` within the given pattern space."""
     if pattern is None:
         return index_to_candidate(index)
@@ -129,7 +126,7 @@ def _worker_chunk(args):
         key_length_bits,
         revision,
         pattern,
-        total,
+        _total,
     ) = args
     for index in range(start, end):
         candidate = _candidate_at(pattern, index)
@@ -150,7 +147,7 @@ def _worker_chunk(args):
 class SearchResult:
     """Outcome of a search."""
 
-    __slots__ = ("password", "index", "checked", "elapsed")
+    __slots__ = ("checked", "elapsed", "index", "password")
 
     def __init__(self, password: str, index: int, checked: int, elapsed: float = 0.0):
         self.password = password
@@ -173,7 +170,7 @@ class ProgressDisplay:
     the line is finalized with ``FOUND`` and the process stops.
     """
 
-    def __init__(self, total: int, width: int = 44, color: Optional[Color] = None):
+    def __init__(self, total: int, width: int = 44, color: Color | None = None):
         self.total = max(1, total)
         self.width = width
         self.start = time.time()
@@ -183,7 +180,7 @@ class ProgressDisplay:
         self.color = color or Color(False)
         self._last_render = 0.0
 
-    def update(self, checked: int, current: Optional[bytes] = None) -> None:
+    def update(self, checked: int, current: bytes | None = None) -> None:
         """Render one in-place frame showing ``current`` as the candidate under test."""
         self.checked = checked
         if current is not None:
@@ -215,7 +212,8 @@ class ProgressDisplay:
         )
         if found:
             line = line.replace(
-                "FOUND:", colorize("FOUND:", self.color.bright_green + self.color.bold, self.color.enabled)
+                "FOUND:",
+                colorize("FOUND:", self.color.bright_green + self.color.bold, self.color.enabled),
             )
         else:
             line = line.replace(
@@ -260,7 +258,7 @@ class ProgressDisplay:
 # ---------------------------------------------------------------------------
 
 
-def search(
+def search(  # noqa: PLR0913,PLR0917  # entry-point signature carries all PDF encryption fields
     o_value: bytes,
     u_value: bytes,
     permissions: int,
@@ -268,13 +266,13 @@ def search(
     key_length_bits: int,
     revision: int,
     start_index: int = 0,
-    num_processes: Optional[int] = None,
-    checkpoint_path: Optional[Path] = None,
+    num_processes: int | None = None,
+    checkpoint_path: Path | None = None,
     chunk_size: int = 2_000_000,
-    pattern: Optional[MaskedPattern] = None,
-    total: Optional[int] = None,
+    pattern: MaskedPattern | None = None,
+    total: int | None = None,
     dramatic: bool = False,
-    color: Optional[Color] = None,
+    color: Color | None = None,
 ) -> SearchResult:
     """Parallel brute-force search over [start_index, end).
 
@@ -300,11 +298,23 @@ def search(
     total_remaining = end_index - start_index
     color = color or Color(sys.stderr.isatty())
 
+    total = total if total is not None else TOTAL_CANDIDATES
+
     # Dramatic mode: single-threaded, every candidate shown in-place.
     if dramatic:
         return _search_dramatic(
-            o_value, u_value, permissions, id1, key_length_bits, revision,
-            start_index, end_index, pattern, total, checkpoint_path, color,
+            o_value,
+            u_value,
+            permissions,
+            id1,
+            key_length_bits,
+            revision,
+            start_index,
+            end_index,
+            pattern,
+            total,
+            checkpoint_path,
+            color,
         )
 
     # Build the list of chunk boundaries.
@@ -331,7 +341,7 @@ def search(
     ]
 
     start_time = time.time()
-    found: Optional[SearchResult] = None
+    found: SearchResult | None = None
     pool = mp.Pool(processes=num_processes)
 
     try:
@@ -343,13 +353,13 @@ def search(
                 match_index, match_candidate = result
                 # Count candidates examined up to and including the match.
                 chunk_idx = next(
-                    i
-                    for i, (cs, ce) in enumerate(boundaries)
-                    if cs <= match_index < ce
+                    i for i, (cs, ce) in enumerate(boundaries) if cs <= match_index < ce
                 )
-                checked_before = sum(
-                    ce - cs for (cs, ce) in boundaries[:chunk_idx]
-                ) + (match_index - boundaries[chunk_idx][0]) + 1
+                checked_before = (
+                    sum(ce - cs for (cs, ce) in boundaries[:chunk_idx])
+                    + (match_index - boundaries[chunk_idx][0])
+                    + 1
+                )
                 found = SearchResult(
                     match_candidate.decode("ascii"),
                     match_index,
@@ -368,7 +378,7 @@ def search(
     return SearchResult("", total_remaining, total_remaining, elapsed=time.time() - start_time)
 
 
-def _search_dramatic(
+def _search_dramatic(  # noqa: PLR0913,PLR0917  # mirrors search() signature for single-threaded path
     o_value: bytes,
     u_value: bytes,
     permissions: int,
@@ -377,9 +387,9 @@ def _search_dramatic(
     revision: int,
     start_index: int,
     end_index: int,
-    pattern: Optional[MaskedPattern],
+    pattern: MaskedPattern | None,
     total: int,
-    checkpoint_path: Optional[Path],
+    checkpoint_path: Path | None,
     color: Color,
 ) -> SearchResult:
     """Single-threaded dramatic search: shows each candidate tried in-place."""
@@ -426,7 +436,7 @@ def _write_checkpoint(path: Path, next_index: int) -> None:
     path.write_text(json.dumps({"next_index": next_index}) + "\n")
 
 
-def _read_checkpoint(path: Path) -> Optional[int]:
+def _read_checkpoint(path: Path) -> int | None:
     if not path.exists():
         return None
     try:

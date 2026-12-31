@@ -5,11 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-from typing import Optional
 
-from pdf_recovery.crypto import verify_user_password
+from pdf_recovery.pattern import TOTAL_CANDIDATES, MaskedPattern
 from pdf_recovery.pdf import read_encryption_dict
-from pdf_recovery.pattern import MaskedPattern, TOTAL_CANDIDATES
 from pdf_recovery.search import Color, colorize, search
 
 
@@ -64,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -74,10 +72,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     try:
-        o_value, u_value, permissions, id1, key_length_bits, revision = (
-            read_encryption_dict(pdf_path)
+        o_value, u_value, permissions, id1, key_length_bits, revision = read_encryption_dict(
+            pdf_path
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         print(f"error: could not read encryption dictionary: {exc}", file=sys.stderr)
         return 1
 
@@ -112,9 +110,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             start_index = saved
             print(f"resuming from checkpoint index {start_index:,}", file=sys.stderr)
 
-    color = Color(
-        True if args.color else False if args.no_color else sys.stderr.isatty()
-    )
+    color = Color(True if args.color else False if args.no_color else sys.stderr.isatty())
 
     result = search(
         o_value,
@@ -134,7 +130,10 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if result.password:
         print("\n=== PASSWORD FOUND ===", file=sys.stderr)
-        print(f"password: {colorize(result.password, color.green + color.bold, color.enabled)}", file=sys.stderr)
+        print(
+            f"password: {colorize(result.password, color.green + color.bold, color.enabled)}",
+            file=sys.stderr,
+        )
         print(f"index: {result.index}", file=sys.stderr)
         print(f"checked: {result.checked:,}", file=sys.stderr)
         print(f"time: {result.elapsed:.3f}s", file=sys.stderr)
