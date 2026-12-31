@@ -23,7 +23,7 @@ _PADDING = (
 
 def _pad_to_32(data: bytes) -> bytes:
     """Pad or truncate ``data`` to exactly 32 bytes with the PDF padding."""
-    if len(data) >= 32:
+    if len(data) >= 32:  # noqa: PLR2004  # PDF padding length is mandated 32 bytes (ISO 32000-1)
         return data[:32]
     return data + _PADDING[: 32 - len(data)]
 
@@ -45,7 +45,7 @@ def _rc4(key: bytes, data: bytes) -> bytes:
     return bytes(out)
 
 
-def derive_key(
+def derive_key(  # noqa: PLR0913,PLR0917  # PDF Standard Security Handler signature (6 inputs)
     candidate: bytes,
     o_value: bytes,
     permissions: int,
@@ -70,7 +70,7 @@ def derive_key(
     h.update(id1)
     digest = h.digest()
     keylen = key_length_bits // 8
-    if revision >= 3:
+    if revision >= 3:  # noqa: PLR2004  # ISO 32000-1 revision threshold for key-stretching
         for _ in range(50):
             digest = hashlib.md5(digest[:keylen]).digest()
     return digest[:keylen]
@@ -87,7 +87,7 @@ def compute_user_password_value(key: bytes, revision: int, id1: bytes) -> bytes:
         repeat 19 times: /U_expected = RC4_encrypt(key XOR i, /U_expected)
         /U = pad(/U_expected, 32)
     """
-    if revision <= 2:
+    if revision <= 2:  # noqa: PLR2004  # ISO 32000-1 revision threshold for AlgV4 path
         return _rc4(key, _PADDING)
     u_hash = hashlib.md5(_PADDING)
     u_hash.update(id1)
@@ -98,7 +98,7 @@ def compute_user_password_value(key: bytes, revision: int, id1: bytes) -> bytes:
     return _pad_to_32(u_expected)
 
 
-def verify_user_password(
+def verify_user_password(  # noqa: PLR0913,PLR0917  # PDF Standard Security Handler signature (7 inputs)
     candidate: bytes,
     o_value: bytes,
     u_value: bytes,
@@ -113,6 +113,6 @@ def verify_user_password(
         u_expected = compute_user_password_value(key, revision, id1)
     except Exception:
         return False
-    if revision >= 3:
+    if revision >= 3:  # noqa: PLR2004  # ISO 32000-1 revision threshold for key-stretching
         return u_expected[:16] == u_value[:16]
     return u_expected == u_value

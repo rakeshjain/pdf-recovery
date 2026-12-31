@@ -16,6 +16,7 @@ Only ONE MD5 + one RC4 call per candidate, so the search is fast.
 
 from __future__ import annotations
 
+from pdf_recovery.cli import build_parser, main
 from pdf_recovery.crypto import (
     _PADDING,
     _pad_to_32,
@@ -24,19 +25,19 @@ from pdf_recovery.crypto import (
     derive_key,
     verify_user_password,
 )
-from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.pattern import (
     CANDIDATE_LEN,
     DIGITS,
     LETTERS,
     MIDDLE_SET,
-    MaskedPattern,
     TOTAL_CANDIDATES,
+    MaskedPattern,
     build_candidate,
     candidate_to_index,
     index_to_candidate,
     matches_pattern,
 )
+from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.search import (
     ProgressDisplay,
     SearchResult,
@@ -45,23 +46,22 @@ from pdf_recovery.search import (
     _verify_candidate,
     search,
 )
-from pdf_recovery.cli import build_parser, main
 
 __all__ = [
-    "_PADDING",
-    "_pad_to_32",
-    "_rc4",
-    "_candidate_at",
-    "_search_dramatic",
-    "_verify_candidate",
     "CANDIDATE_LEN",
     "DIGITS",
     "LETTERS",
     "MIDDLE_SET",
-    "MaskedPattern",
     "TOTAL_CANDIDATES",
+    "_PADDING",
+    "MaskedPattern",
     "ProgressDisplay",
     "SearchResult",
+    "_candidate_at",
+    "_pad_to_32",
+    "_rc4",
+    "_search_dramatic",
+    "_verify_candidate",
     "build_candidate",
     "build_parser",
     "candidate_to_index",

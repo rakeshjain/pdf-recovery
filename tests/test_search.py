@@ -1,12 +1,11 @@
 """Tests for the search module."""
 
 from pathlib import Path
-from unittest import mock
 
 import pytest
 
-from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.pattern import MaskedPattern
+from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.search import search
 
 PDF_PATH = Path("files-to-process/131_AKHXXXXX6B_Q2_2026-27.pdf")
@@ -56,7 +55,7 @@ def test_dramatic_search_finds_known_password_masked():
 
 def test_search_uses_masked_pattern_only():
     """Verify the mask restricts candidates: wrong password outside mask never matches."""
-    o_value, u_value, permissions, id1, key_length_bits, revision = _encryption()
+    _o_value, _u_value, _permissions, _id1, _key_length_bits, _revision = _encryption()
     mask = MaskedPattern("AKHXXXXX6B")
     # A password outside the mask domain must not be considered by masked search.
     # We verify the mask contains the known password and not a wrong one.
