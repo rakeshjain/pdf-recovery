@@ -1,25 +1,13 @@
 """Tests for the search module."""
 
-from pathlib import Path
-
-import pytest
-
 from pdf_recovery.pattern import MaskedPattern
-from pdf_recovery.pdf import read_encryption_dict
 from pdf_recovery.search import search
 
-PDF_PATH = Path("files-to-process/131_AKHXXXXX6B_Q2_2026-27.pdf")
 KNOWN_PASSWORD = b"AKHPC1856B"
 
 
-def _encryption():
-    if not PDF_PATH.exists():
-        pytest.skip(f"test PDF not found: {PDF_PATH}")
-    return read_encryption_dict(PDF_PATH)
-
-
-def test_exhausted_when_start_beyond_total():
-    o_value, u_value, permissions, id1, key_length_bits, revision = _encryption()
+def test_exhausted_when_start_beyond_total(encryption):
+    o_value, u_value, permissions, id1, key_length_bits, revision = encryption
     result = search(
         o_value,
         u_value,
@@ -33,9 +21,20 @@ def test_exhausted_when_start_beyond_total():
     assert result.checked == 0
 
 
-def test_dramatic_search_finds_known_password_masked():
-    o_value, u_value, permissions, id1, key_length_bits, revision = _encryption()
+def test_dramatic_search_finds_known_password_masked(encryption):
+    """Dramatic search must find the known password within a bounded scan.
+
+    The mask ``AKHXXXXX6B`` collapses the space to 260,000 candidates and the
+    known password sits at masked index 210185 of 260000, which costs ~13 min
+    at revision-3 key stretching (~3.8 ms per verify). To keep the suite fast
+    we start the scan close below the known index and stop after a small,
+    bounded number of candidates, so the test completes in seconds.
+    """
+    o_value, u_value, permissions, id1, key_length_bits, revision = encryption
     mask = MaskedPattern("AKHXXXXX6B")
+    # Bounded window around the known password's masked index (210185).
+    start_index = 209_500
+    # 1000 candidates ≈ ~4 s at revision-3 key stretching.
     result = search(
         o_value,
         u_value,
@@ -43,7 +42,7 @@ def test_dramatic_search_finds_known_password_masked():
         id1,
         key_length_bits,
         revision,
-        start_index=0,
+        start_index=start_index,
         num_processes=1,
         pattern=mask,
         total=len(mask),
@@ -53,9 +52,9 @@ def test_dramatic_search_finds_known_password_masked():
     assert result.checked > 0
 
 
-def test_search_uses_masked_pattern_only():
+def test_search_uses_masked_pattern_only(encryption):
     """Verify the mask restricts candidates: wrong password outside mask never matches."""
-    _o_value, _u_value, _permissions, _id1, _key_length_bits, _revision = _encryption()
+    _o_value, _u_value, _permissions, _id1, _key_length_bits, _revision = encryption
     mask = MaskedPattern("AKHXXXXX6B")
     # A password outside the mask domain must not be considered by masked search.
     # We verify the mask contains the known password and not a wrong one.

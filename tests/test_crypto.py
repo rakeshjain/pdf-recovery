@@ -1,9 +1,5 @@
 """Tests for the PDF Standard Security Handler crypto module."""
 
-from pathlib import Path
-
-import pytest
-
 from pdf_recovery.crypto import (
     _PADDING,
     _pad_to_32,
@@ -13,16 +9,7 @@ from pdf_recovery.crypto import (
     verify_user_password,
 )
 
-PDF_PATH = Path("files-to-process/131_AKHXXXXX6B_Q2_2026-27.pdf")
 KNOWN_PASSWORD = b"AKHPC1856B"
-
-
-def _read_encryption_dict():
-    from pdf_recovery.pdf import read_encryption_dict
-
-    if not PDF_PATH.exists():
-        pytest.skip(f"test PDF not found: {PDF_PATH}")
-    return read_encryption_dict(PDF_PATH)
 
 
 def test_padding_constant_matches_pypdf():
@@ -50,14 +37,14 @@ def test_rc4_is_symmetric():
     assert _rc4(key, _rc4(key, data)) == data
 
 
-def test_derive_key_against_test_pdf():
-    o_value, _u_value, permissions, id1, key_length_bits, revision = _read_encryption_dict()
+def test_derive_key_against_fixture(encryption):
+    o_value, _u_value, permissions, id1, key_length_bits, revision = encryption
     key = derive_key(KNOWN_PASSWORD, o_value, permissions, id1, key_length_bits, revision)
     assert len(key) == key_length_bits // 8
 
 
-def test_verify_known_password_matches():
-    o_value, u_value, permissions, id1, key_length_bits, revision = _read_encryption_dict()
+def test_verify_known_password_matches(encryption):
+    o_value, u_value, permissions, id1, key_length_bits, revision = encryption
     assert (
         verify_user_password(
             KNOWN_PASSWORD, o_value, u_value, permissions, id1, key_length_bits, revision
@@ -66,8 +53,8 @@ def test_verify_known_password_matches():
     )
 
 
-def test_verify_wrong_password_rejected():
-    o_value, u_value, permissions, id1, key_length_bits, revision = _read_encryption_dict()
+def test_verify_wrong_password_rejected(encryption):
+    o_value, u_value, permissions, id1, key_length_bits, revision = encryption
     assert (
         verify_user_password(
             b"WRONGPASS11", o_value, u_value, permissions, id1, key_length_bits, revision
